@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HabitTracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a focused training log; calm, quick to use between sets
+   IDEA: the repo's own gym heatmap grown into a working app
+   PICTURE: this week's goal meter beside the 52-week heatmap
+   COLOUR and TYPE: the heatmap's night palette and orange ramp in both themes; Sora + Inter
+   LAYOUT: stats and heatmap first, then log form beside the daily log, settings last */
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#e6edf3;--muted:#9198a1;--o1:#af4d17;--o2:#f0782b;--o3:#ffb366;--empty:#30363d;--bad:#ff7b72}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Sora,Inter,sans-serif;line-height:1.05}
+h2{font-size:20px;margin:0 0 14px;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:64px;padding-block:10px}
+.logo{font:700 20px Sora,sans-serif;display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo i{width:14px;height:14px;border-radius:50%;background:var(--o2);box-shadow:0 0 0 4px #f0782b33}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-width:92px}
+.seg button[aria-pressed=true]{background:var(--o2);color:#1b0d03}
+.status{font-size:13px;color:var(--muted)}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#21262d;color:var(--ink);cursor:pointer}
+button:hover{border-color:#8b949e}button.primary{background:var(--o2);border-color:var(--o2);color:#1b0d03}
+button.link{background:none;border:0;color:var(--o3);padding:0 6px;min-height:36px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--o3);outline-offset:2px}
+input,select{font:16px Inter,sans-serif;min-height:44px;width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:20px;margin:24px auto}
+.week .num{font-size:clamp(52px,7vw,76px);font-weight:700}.week .num small{font-size:.42em;color:var(--muted)}
+.meter{display:flex;gap:6px;margin:16px 0 8px}.meter span{flex:1;height:14px;border-radius:4px;background:var(--empty)}.meter span.on{background:var(--o2)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.stats b{display:block;font:700 26px Sora,sans-serif}.stats span{font-size:13px;color:var(--muted)}
+.hm-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.hm{overflow-x:auto;margin:6px -6px 0;padding:0 6px}.hm svg{display:block;width:100%;min-width:760px;height:auto}
+.hm rect.c{cursor:pointer}.hm rect.c:hover{stroke:#f0f6fc;stroke-width:1.5}
+.hm rect.sel{stroke:#fff;stroke-width:2}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;margin-bottom:20px;align-items:start}
+.field{margin-bottom:16px}.row{display:flex;gap:8px}.row>*{flex:1}
+.session{display:flex;gap:8px;margin-bottom:8px}.session input{flex:1}.session button{flex:none;width:44px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.chips button{min-height:36px;font-size:13px;font-weight:500;border-radius:999px;padding:0 12px}
+.rest{font-size:14px;color:var(--muted);margin:0 0 8px}
+.err{color:var(--bad);font-size:14px;min-height:1.2em;margin:4px 0 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.lock{border:1px dashed var(--o1);border-radius:12px;padding:14px;margin-bottom:16px;font-size:15px}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:12px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;align-items:start}
+.log li:hover{background:#1c2129}.log .d{font-weight:600;white-space:nowrap}.log .d small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.log .w div{overflow-wrap:anywhere}.log .w .r{color:var(--muted)}
+.log .k{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.pip{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:0}
+.empty{text-align:center;padding:36px 12px;color:var(--muted)}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr);gap:20px;margin-bottom:40px}
+.step{display:flex;align-items:center;gap:8px}.step b{font:700 22px Sora,sans-serif;min-width:2ch;text-align:center}.step button{width:44px;padding:0}
+textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#f0f6fc;color:#0d1117;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:8px;box-shadow:0 8px 30px #0008;z-index:5;max-width:calc(100vw - 32px)}
+.toast.show{display:flex}.toast button{background:none;border:0;color:#a2410f;min-height:40px}
+.note{font-size:13px;color:var(--muted)}
+@media(max-width:900px){.top,.main{grid-template-columns:minmax(0,1fr)}.settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.settings{grid-template-columns:minmax(0,1fr)}.log li{grid-template-columns:5.6em minmax(0,1fr)}.log .k{grid-column:2;text-align:left}.seg button{min-width:76px}}
+@media(prefers-reduced-motion:no-preference){.meter span{transition:background .3s}}
+</style></head><body>
+<header><div class="wrap">
+  <div class="logo"><i></i>HabitTracker</div>
+  <span class="status" id="status">Loading…</span>
+  <div class="seg" role="group" aria-label="Mode"><button id="mDemo">Demo</button><button id="mMine">Personal</button></div>
+</div></header>
+
+<main class="wrap">
+  <section class="top">
+    <div class="card week">
+      <h2>This week</h2>
+      <div class="num" id="wNum"></div>
+      <div class="meter" id="meter"></div>
+      <div class="note" id="wNote"></div>
+      <div class="stats">
+        <div><b id="sStreak"></b><span>goal streak</span></div>
+        <div><b id="s28"></b><span>gym days, 28 days</span></div>
+        <div><b id="s52"></b><span>gym days, 52 weeks</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hm-head"><h2 id="hmTitle">Gym activity</h2><span class="note" id="hmRange"></span></div>
+      <div class="hm" id="hm"></div>
+      <p class="hint">Tap a day to view or edit it. Brighter orange means more sessions that day.</p>
+    </div>
+  </section>
+
+  <section class="main">
+    <div class="card" id="logCard">
+      <h2 id="formTitle">Log a day</h2>
+      <div class="lock" id="lock" hidden>You're looking at fictional demo data. Switch to your own log to start recording workouts. <div style="margin-top:10px"><button class="primary" id="goMine">Start my log</button></div></div>
+      <form id="form" novalidate>
+        <div class="row">
+          <div class="field"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
+          <div class="field"><label for="fCal">Calories eaten (optional)</label><input type="number" id="fCal" min="0" step="1" inputmode="numeric" placeholder="e.g. 2350"></div>
+        </div>
+        <div class="field">
+          <label>Gym sessions</label>
+          <p class="rest" id="restNote">No sessions yet: this saves as a rest day.</p>
+          <div id="sessions"></div>
+          <button type="button" id="addS">+ Add session</button>
+          <div class="chips" id="chips" aria-label="Recent workouts"></div>
+        </div>
+        <div class="err" id="err" role="alert"></div>
+        <div class="actions"><button class="primary" type="submit" id="save">Save day</button><button type="button" id="del" hidden>Delete entry</button><button type="button" class="link" id="clear">Clear form</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Daily log</h2>
+      <ul class="log" id="log"></ul>
+      <div style="margin-top:12px"><button class="link" id="more" hidden></button></div>
+    </div>
+  </section>
+
+  <section class="settings">
+    <div class="card"><label>Weekly goal</label><div class="step"><button id="tMinus" aria-label="Fewer days">−</button><b id="tVal"></b><button id="tPlus" aria-label="More days">+</button></div><p class="note">Distinct gym days per Monday–Sunday week.</p></div>
+    <div class="card"><label for="cGoal">Daily calorie goal</label><input type="number" id="cGoal" min="1" step="1" inputmode="numeric" placeholder="None"><p class="note">Shown beside logged calories. Leave blank to hide.</p></div>
+    <div class="card"><label for="tz">Timezone</label><select id="tz"></select><p class="note">Decides what "today" is in your log.</p></div>
+    <div class="card"><label>Your data</label><div class="actions"><button id="exp">Download logs.json</button><button id="copy">Copy JSON</button><button id="impBtn">Import…</button></div>
+      <input type="file" id="impFile" accept=".json,application/json" hidden>
+      <p class="note" id="dataNote">Same format as <code>data/logs.json</code> in the repo, so you can move entries both ways.</p></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+
+<script>
+{
+const DEMO = {"as_of":"2026-11-27","days":[{"date":"2025-11-29","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2025-12-01","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill","Mobility · hips and shoulders"]},{"date":"2025-12-04","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2025-12-05","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2025-12-06","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2025-12-08","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill"]},{"date":"2025-12-11","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2025-12-13","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2025-12-15","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2025-12-16","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2025-12-18","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"]},{"date":"2025-12-19","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2025-12-20","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2025-12-22","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2025-12-23","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2025-12-25","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2025-12-26","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2025-12-27","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2025-12-29","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-01-01","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-01-02","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-01-03","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-01-06","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"]},{"date":"2026-01-08","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-01-09","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-01-10","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-01-12","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-01-13","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-01-16","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-01-17","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill"]},{"date":"2026-01-18","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-01-19","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-01-20","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-01-22","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill"]},{"date":"2026-01-26","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-01-27","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-01-29","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-01-30","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-01-31","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-02-02","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-02-04","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-02-06","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-02-07","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-02-09","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-02-10","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-02-12","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-02-13","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-02-14","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-02-16","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-02-17","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill"]},{"date":"2026-02-19","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-02-20","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-02-21","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-02-24","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-02-26","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-02-28","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-03-03","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-03-05","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-03-06","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-03-07","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-03-09","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-03-10","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-03-12","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-03-13","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-03-16","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-03-17","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-03-20","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-03-23","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-03-24","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-03-28","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-03-30","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-04-02","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-04-03","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-04-04","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-04-07","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-04-08","workouts":["Full body · deadlifts, incline press, split squats","Cardio · incline treadmill"]},{"date":"2026-04-12","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-04-13","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-04-14","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-04-16","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-04-18","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-04-20","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-04-23","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-04-24","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-04-25","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-04-27","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-04-28","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"]},{"date":"2026-04-29","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-04-30","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-05-01","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-05-02","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-05-04","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-05-05","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-05-07","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-05-09","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-05-11","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-05-12","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-05-15","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-05-18","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-05-19","workouts":["Full body · deadlifts, incline press, split squats","Cardio · incline treadmill"]},{"date":"2026-05-21","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-05-23","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-05-25","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-05-26","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-05-27","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-05-29","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-06-02","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-06-04","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-06-05","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-06-08","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-06-09","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-06-11","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-06-12","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-06-13","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-06-15","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-06-18","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-06-22","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-06-23","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-06-24","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-06-26","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-06-29","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-07-02","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-07-03","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-07-06","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-07-07","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-07-09","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-07-10","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-07-11","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-07-13","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-07-14","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-07-16","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-07-17","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-07-18","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-07-21","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-07-22","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-07-23","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-07-24","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-07-25","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-07-27","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-07-28","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-07-30","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-07-31","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-08-03","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-08-04","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-08-08","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-08-10","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-08-11","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-08-13","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-08-14","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-08-17","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-08-20","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-08-22","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-08-24","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-08-25","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-08-26","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-08-28","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-08-29","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-09-01","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-09-03","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-09-04","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-09-05","workouts":["Push · bench press, shoulder press, triceps pushdowns","Cardio · incline treadmill"]},{"date":"2026-09-07","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-09-08","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-09-10","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-09-11","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-09-12","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-09-14","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-09-15","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-09-17","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-09-21","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-09-22","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-09-23","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-09-24","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-09-25","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-09-26","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-09-28","workouts":["Full body · deadlifts, incline press, split squats","Cardio · incline treadmill"]},{"date":"2026-10-01","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-10-02","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-10-05","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-10-06","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-10-08","workouts":["Push · bench press, shoulder press, triceps pushdowns"]},{"date":"2026-10-09","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"]},{"date":"2026-10-10","workouts":["Legs · squats, Romanian deadlifts, calf raises"]},{"date":"2026-10-13","workouts":["Full body · deadlifts, incline press, split squats"]},{"date":"2026-10-15","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2420},{"date":"2026-10-16","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"],"calories":2220},{"date":"2026-10-19","workouts":["Legs · squats, Romanian deadlifts, calf raises"],"calories":2040},{"date":"2026-10-20","workouts":["Full body · deadlifts, incline press, split squats"],"calories":2320},{"date":"2026-10-22","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2150},{"date":"2026-10-24","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"],"calories":2150},{"date":"2026-10-26","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"],"calories":2520},{"date":"2026-10-27","workouts":["Full body · deadlifts, incline press, split squats"],"calories":2270},{"date":"2026-10-29","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2520},{"date":"2026-10-30","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"],"calories":2010},{"date":"2026-10-31","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"],"calories":2460},{"date":"2026-11-03","workouts":["Full body · deadlifts, incline press, split squats"],"calories":2070},{"date":"2026-11-04","workouts":[],"calories":2450},{"date":"2026-11-05","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"],"calories":2430},{"date":"2026-11-06","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"],"calories":2100},{"date":"2026-11-07","workouts":["Full body · deadlifts, incline press, split squats"],"calories":2340},{"date":"2026-11-08","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2500},{"date":"2026-11-09","workouts":[]},{"date":"2026-11-10","workouts":["Legs · squats, Romanian deadlifts, calf raises","Cardio · incline treadmill"],"calories":2270},{"date":"2026-11-11","workouts":[],"calories":2140},{"date":"2026-11-12","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2450},{"date":"2026-11-13","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls","Cardio · incline treadmill"],"calories":2020},{"date":"2026-11-14","workouts":["Legs · squats, Romanian deadlifts, calf raises"],"calories":2350},{"date":"2026-11-16","workouts":[],"calories":2490},{"date":"2026-11-17","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2260},{"date":"2026-11-19","workouts":["Pull · lat pulldowns, cable rows, dumbbell curls"],"calories":2370},{"date":"2026-11-20","workouts":["Legs · squats, Romanian deadlifts, calf raises"],"calories":2410},{"date":"2026-11-21","workouts":["Full body · deadlifts, incline press, split squats","Cardio · incline treadmill"],"calories":2130},{"date":"2026-11-23","workouts":["Push · bench press, shoulder press, triceps pushdowns"],"calories":2050},{"date":"2026-11-25","workouts":[],"calories":2460},{"date":"2026-11-26","workouts":["Legs · squats, Romanian deadlifts, calf raises"],"calories":2490},{"date":"2026-11-27","workouts":[]}]};
+const COLORS = ["#30363d","#af4d17","#f0782b","#ffb366"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toN = s => { const [y,m,d] = s.split("-").map(Number); return Date.UTC(y,m-1,d)/864e5; };
+const fromN = n => new Date(n*864e5).toISOString().slice(0,10);
+const wd = n => (new Date(n*864e5).getUTCDay()+6)%7;
+const fmt = (n, o) => new Date(n*864e5).toLocaleDateString("en-US", {timeZone:"UTC", ...o});
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+let state = {mode:"demo", settings:{weekly_gym_days:4, daily_calorie_goal:null, timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Toronto"}, days:[]};
+let selected = null, showAll = false, lastUndo = null, saver = null, saving = false, pending = false;
+
+function todayN() {
+  if (state.mode === "demo") return toN(DEMO.as_of);
+  try { return toN(new Intl.DateTimeFormat("en-CA",{timeZone:state.settings.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())); }
+  catch { return toN(new Date().toISOString().slice(0,10)); }
+}
+const daysList = () => state.mode === "demo" ? DEMO.days : state.days;
+function dayMap() { const m = new Map(); for (const e of daysList()) m.set(toN(e.date), e); return m; }
+
+function stats(map, today, target) {
+  const gym = new Set([...map].filter(([,e]) => e.workouts.length).map(([n]) => n));
+  const week = today - wd(today);
+  const inRange = (a,b) => { let c=0; for (const n of gym) if (n>=a && n<=b) c++; return c; };
+  const weekCount = inRange(week, today);
+  let streak = weekCount >= target ? 1 : 0, prev = week - 7;
+  const firstGym = gym.size ? Math.min(...gym) : week;
+  while (prev + 7 > firstGym) { if (inRange(prev, prev+6) < target) break; streak++; prev -= 7; }
+  return {weekCount, streak, recent: inRange(today-27, today), year: inRange(today-363, today)};
+}
+
+function render() {
+  const map = dayMap(), today = todayN(), first = today - 363, target = state.settings.weekly_gym_days, goal = state.settings.daily_calorie_goal;
+  const demo = state.mode === "demo";
+  $("mDemo").setAttribute("aria-pressed", demo); $("mMine").setAttribute("aria-pressed", !demo);
+  const s = stats(map, today, target);
+  $("wNum").innerHTML = `${s.weekCount}<small> / ${target} gym days</small>`;
+  $("meter").innerHTML = Array.from({length:target}, (_,i) => `<span class="${i < s.weekCount ? "on" : ""}"></span>`).join("");
+  const left = Math.max(0, target - s.weekCount), daysLeft = 6 - wd(today) + 1;
+  $("wNote").textContent = left === 0 ? "Goal met this week. Nice work." : `${left} more to hit your goal · ${daysLeft} day${daysLeft===1?"":"s"} left this week`;
+  $("sStreak").textContent = `${s.streak} wk`; $("s28").textContent = s.recent; $("s52").textContent = s.year;
+  $("hmTitle").textContent = demo ? "Demo gym activity" : "Gym activity";
+  $("hmRange").textContent = `${fmt(first,{month:"short",day:"numeric",year:"numeric"})} – ${fmt(today,{month:"short",day:"numeric",year:"numeric"})}`;
+  renderHeatmap(map, first, today);
+  renderLog(map, goal);
+  $("lock").hidden = !demo; $("form").hidden = demo;
+  $("tVal").textContent = target;
+  $("cGoal").value = goal ?? "";
+  $("tz").value = state.settings.timezone;
+  $("fDate").max = fromN(today);
+}
+
+function renderHeatmap(map, first, today) {
+  const left = first - wd(first), cols = Math.floor((today-left)/7) + 1, p = [];
+  const W = 74 + cols*14;
+  p.push(`<svg viewBox="0 0 ${W} 150" role="img" aria-label="Gym sessions per day over 52 weeks"><g font-family="Inter,sans-serif" fill="#9198a1" font-size="11">`);
+  for (const [r,l] of [[0,"Mon"],[2,"Wed"],[4,"Fri"]]) p.push(`<text x="0" y="${41 + r*14}">${l}</text>`);
+  let month = new Date(left*864e5).getUTCMonth();
+  for (let c=0; c<cols; c++) {
+    const wk = left + c*7, x = 34 + c*14, m = new Date(wk*864e5).getUTCMonth();
+    if (m !== month || (c===0 && new Date((wk+7)*864e5).getUTCMonth() === month)) { p.push(`<text x="${x}" y="18">${fmt(wk,{month:"short"})}</text>`); month = m; }
+    for (let r=0; r<7; r++) {
+      const n = wk + r; if (n < first || n > today) continue;
+      const e = map.get(n), k = e ? e.workouts.length : 0;
+      const t = `${fmt(n,{weekday:"short",month:"short",day:"numeric"})} · ${k} session${k===1?"":"s"}${e && e.calories!=null ? ` · ${e.calories.toLocaleString()} kcal` : ""}`;
+      p.push(`<rect class="c${n===selected?" sel":""}" data-n="${n}" x="${x}" y="${30 + r*14}" width="11" height="11" rx="2" fill="${COLORS[Math.min(k,3)]}"><title>${esc(t)}</title></rect>`);
+    }
+  }
+  COLORS.forEach((c,i) => { const x = 34 + i*42; p.push(`<rect x="${x}" y="134" width="11" height="11" rx="2" fill="${c}"/><text x="${x+16}" y="144">${["0","1","2","3+"][i]}</text>`); });
+  p.push(`</g></svg>`);
+  const box = $("hm"), atEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4;
+  box.innerHTML = p.join("");
+  if (atEnd || !box.dataset.init) { box.scrollLeft = box.scrollWidth; box.dataset.init = 1; }
+}
+
+function renderLog(map, goal) {
+  const list = [...map.keys()].sort((a,b) => b-a), shown = showAll ? list : list.slice(0,7);
+  if (!list.length) { $("log").innerHTML = `<li class="empty" style="display:block;cursor:default">No days logged yet. Add today with the form to start your heatmap.</li>`; $("more").hidden = true; return; }
+  $("log").innerHTML = shown.map(n => {
+    const e = map.get(n), k = e.workouts.length;
+    const w = k ? e.workouts.map(x => `<div>${esc(x)}</div>`).join("") : `<div class="r">Rest day</div>`;
+    const cal = e.calories == null ? "—" : goal ? `${e.calories.toLocaleString()} / ${goal.toLocaleString()} kcal` : `${e.calories.toLocaleString()} kcal`;
+    return `<li data-n="${n}" tabindex="0"><span class="d"><span class="pip" style="background:${COLORS[Math.min(k,3)]}"></span>${fmt(n,{month:"short",day:"numeric"})}<small>${fmt(n,{weekday:"long"})}</small></span><span class="w">${w}</span><span class="k">${esc(cal)}</span></li>`;
+  }).join("");
+  $("more").hidden = list.length <= 7;
+  $("more").textContent = showAll ? "Show fewer" : `Show ${list.length - 7} older entries`;
+}
+
+function sessionRow(v="") {
+  const d = document.createElement("div"); d.className = "session";
+  d.innerHTML = `<input type="text" maxlength="160" placeholder="e.g. Push · bench press, shoulder press" aria-label="Session description"><button type="button" aria-label="Remove session">✕</button>`;
+  d.querySelector("input").value = v;
+  d.querySelector("button").onclick = () => { d.remove(); restNote(); };
+  d.querySelector("input").oninput = restNote;
+  $("sessions").append(d); restNote(); return d;
+}
+const restNote = () => { $("restNote").hidden = $("sessions").children.length > 0; };
+
+function loadForm(n) {
+  selected = n; const e = dayMap().get(n);
+  $("fDate").value = fromN(n); $("fCal").value = e && e.calories != null ? e.calories : "";
+  $("sessions").innerHTML = ""; (e ? e.workouts : []).forEach(w => sessionRow(w)); restNote();
+  $("formTitle").textContent = e ? `Edit ${fmt(n,{weekday:"short",month:"short",day:"numeric"})}` : "Log a day";
+  $("save").textContent = e ? "Update day" : "Save day";
+  $("del").hidden = !e || state.mode === "demo"; $("err").textContent = "";
+  renderChips(); render();
+}
+
+function renderChips() {
+  const count = new Map();
+  for (const e of daysList()) for (const w of e.workouts) count.set(w, (count.get(w)||0) + 1);
+  const top = [...count].sort((a,b) => b[1]-a[1]).slice(0,6).map(([w]) => w);
+  $("chips").innerHTML = top.map((w,i) => `<button type="button" data-i="${i}">+ ${esc(w.length > 34 ? w.slice(0,32)+"…" : w)}</button>`).join("");
+  $("chips").querySelectorAll("button").forEach(b => b.onclick = () => sessionRow(top[b.dataset.i]).querySelector("input").focus());
+}
+
+function save(e) {
+  e.preventDefault();
+  const date = $("fDate").value, calRaw = $("fCal").value.trim();
+  const workouts = [...$("sessions").querySelectorAll("input")].map(i => i.value.replace(/\s+/g," ").trim()).filter(Boolean);
+  if (!ISO.test(date)) return void ($("err").textContent = "Pick a date.");
+  if (toN(date) > todayN()) return void ($("err").textContent = "That date is in the future.");
+  let calories = null;
+  if (calRaw !== "") { calories = Number(calRaw); if (!Number.isInteger(calories) || calories < 0) return void ($("err").textContent = "Calories must be a whole number, 0 or more."); }
+  const prev = JSON.stringify(state.days);
+  const entry = {date, workouts}; if (calories != null) entry.calories = calories;
+  state.days = state.days.filter(d => d.date !== date).concat(entry).sort((a,b) => a.date < b.date ? -1 : 1);
+  persist(); toast(`${fmt(toN(date),{month:"short",day:"numeric"})} saved`, prev);
+  loadForm(toN(date));
+}
+
+function del() {
+  const date = $("fDate").value, prev = JSON.stringify(state.days);
+  state.days = state.days.filter(d => d.date !== date);
+  persist(); toast("Entry deleted", prev); loadForm(toN(date));
+}
+
+function toast(msg, prevDays) {
+  lastUndo = prevDays; $("toastMsg").textContent = msg; $("toast").classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").classList.remove("show"), 5000);
+}
+
+function validDays(arr) {
+  if (!Array.isArray(arr)) throw new Error("Expected a \"days\" array.");
+  const seen = new Set();
+  return arr.map(e => {
+    if (!e || !ISO.test(e.date) || fromN(toN(e.date)) !== e.date) throw new Error(`Bad date: ${e && e.date}`);
+    if (seen.has(e.date)) throw new Error(`Duplicate date: ${e.date}`); seen.add(e.date);
+    if (!Array.isArray(e.workouts) || e.workouts.some(w => typeof w !== "string" || !w.trim())) throw new Error(`${e.date}: workouts must be nonempty strings.`);
+    const out = {date:e.date, workouts:e.workouts.map(w => w.trim())};
+    if (e.calories != null) { if (!Number.isInteger(e.calories) || e.calories < 0) throw new Error(`${e.date}: bad calories.`); out.calories = e.calories; }
+    return out;
+  }).sort((a,b) => a.date < b.date ? -1 : 1);
+}
+const exportJSON = () => JSON.stringify({days: state.mode === "demo" ? DEMO.days : state.days}, null, 2) + "\n";
+
+/* ---- persistence: account db → this browser → memory ---- */
+let ref = null;
+function persist() {
+  try { localStorage.setItem("habittracker", JSON.stringify(state)); } catch {}
+  if (!ref) return;
+  pending = true; if (saving) return;
+  clearTimeout(saver); saver = setTimeout(async function flush() {
+    saving = true; pending = false;
+    try { await ref.set(JSON.parse(JSON.stringify(state))); setStatus("Saved to your account"); }
+    catch { setStatus("Couldn't save to your account. Saved in this browser."); }
+    saving = false; if (pending) flush();
+  }, 400);
+}
+const setStatus = t => { $("status").textContent = t; };
+function adopt(v) {
+  if (!v || typeof v !== "object") return false;
+  try {
+    const s = v.settings || {};
+    state = {mode: v.mode === "personal" ? "personal" : "demo",
+      settings: {weekly_gym_days: Number.isInteger(s.weekly_gym_days) && s.weekly_gym_days>=1 && s.weekly_gym_days<=7 ? s.weekly_gym_days : 4,
+        daily_calorie_goal: Number.isInteger(s.daily_calorie_goal) && s.daily_calorie_goal>0 ? s.daily_calorie_goal : null,
+        timezone: typeof s.timezone === "string" ? s.timezone : state.settings.timezone},
+      days: validDays(v.days || [])};
+    return true;
+  } catch { return false; }
+}
+
+/* ---- wiring ---- */
+const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []);
+if (!zones.includes(state.settings.timezone)) zones.unshift(state.settings.timezone);
+if (!zones.includes("America/Toronto")) zones.unshift("America/Toronto");
+$("tz").innerHTML = zones.map(z => `<option>${esc(z)}</option>`).join("");
+
+$("mDemo").onclick = () => { state.mode = "demo"; persist(); loadForm(todayN()); };
+$("mMine").onclick = $("goMine").onclick = () => { state.mode = "personal"; persist(); loadForm(todayN()); };
+$("form").onsubmit = save; $("del").onclick = del;
+$("addS").onclick = () => sessionRow().querySelector("input").focus();
+$("clear").onclick = () => loadForm(todayN());
+$("fDate").onchange = () => { if (ISO.test($("fDate").value)) loadForm(toN($("fDate").value)); };
+$("hm").onclick = e => { const r = e.target.closest("rect.c"); if (r) { loadForm(+r.dataset.n); $("logCard").scrollIntoView({behavior:"smooth", block:"nearest"}); } };
+const pick = e => { const li = e.target.closest("li[data-n]"); if (li) { loadForm(+li.dataset.n); $("logCard").scrollIntoView({behavior:"smooth", block:"nearest"}); } };
+$("log").onclick = pick; $("log").onkeydown = e => { if (e.key === "Enter") pick(e); };
+$("more").onclick = () => { showAll = !showAll; render(); };
+$("tMinus").onclick = () => { state.settings.weekly_gym_days = Math.max(1, state.settings.weekly_gym_days-1); persist(); render(); };
+$("tPlus").onclick = () => { state.settings.weekly_gym_days = Math.min(7, state.settings.weekly_gym_days+1); persist(); render(); };
+$("cGoal").onchange = () => { const v = Number($("cGoal").value); state.settings.daily_calorie_goal = Number.isInteger(v) && v > 0 ? v : null; persist(); render(); };
+$("tz").onchange = () => { state.settings.timezone = $("tz").value; persist(); render(); };
+$("undo").onclick = () => { if (lastUndo == null) return; state.days = JSON.parse(lastUndo); lastUndo = null; persist(); $("toast").classList.remove("show"); loadForm(toN($("fDate").value)); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(exportJSON()); $("dataNote").textContent = "Copied. Paste it into data/logs.json in the repo."; } catch { $("dataNote").textContent = "Copy was blocked by the browser."; } };
+$("impBtn").onclick = () => $("impFile").click();
+$("impFile").onchange = async () => {
+  const f = $("impFile").files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); const prev = JSON.stringify(state.days); state.days = validDays(j.days); state.mode = "personal"; persist(); toast(`Imported ${state.days.length} days`, prev); loadForm(todayN()); $("dataNote").textContent = "Import complete."; }
+  catch (err) { $("dataNote").textContent = `Import failed: ${err.message}`; }
+  $("impFile").value = "";
+};
+let downloads = null;
+$("exp").onclick = async () => {
+  if (!downloads) {
+    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportJSON()], {type:"application/json"})); a.download = "logs.json"; document.body.append(a); a.click(); a.remove(); }
+    catch { $("dataNote").textContent = "Download was blocked. Use Copy JSON instead."; }
+    return;
+  }
+  try { await downloads.save({filename:"logs.json", data:exportJSON()}); } catch { $("dataNote").textContent = "Download was cancelled or blocked."; }
+};
+
+try { const v = JSON.parse(localStorage.getItem("habittracker")); adopt(v); } catch {}
+setStatus("Saved in this browser");
+loadForm(todayN());
+
+(async () => {
+  if (typeof claude === "undefined") return;
+  try { downloads = await claude.use("downloads"); } catch {}
+  try {
+    const db = await claude.use("db"), user = await claude.use("user");
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const r = db.collection("data/users/" + id).doc("habittracker");
+    const timer = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 10000));
+    let v = await Promise.race([r.get(), timer]);
+    if (v && typeof v.data === "function") v = v.data();
+    else if (v && v.data && typeof v.data === "object" && !v.days) v = v.data;
+    ref = r;
+    if (v && v.days) { adopt(v); loadForm(todayN()); } else persist();
+    setStatus("Saved to your account");
+  } catch { setStatus("Saved in this browser"); }
+})();
+}
+</script>
+</body></html>
